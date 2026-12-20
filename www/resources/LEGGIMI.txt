@@ -1,0 +1,1 @@
+Copiare qui plotly.min.js per abilitare il grafico (servito come /resources/nl2sql/plotly.min.js).
