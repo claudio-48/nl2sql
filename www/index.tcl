@@ -62,22 +62,27 @@ if {$question ne ""} {
         }
         set result_html "<table class=\"list\"><thead><tr>$th</tr></thead><tbody>\n$trs</tbody></table>"
 
-        # dati per il grafico (stringhe: la conversione in numeri la fa il browser)
+        # dati per il grafico (stringhe: la conversione in numeri la fa il browser);
+        # ns_json value vuole triple NOME TIPO VALORE, con l'indice come nome per gli array
         set jc [list]
+        set i 0
         foreach c $columns {
-            lappend jc [::json::write string $c]
+            lappend jc $i string $c
+            incr i
         }
         set jr [list]
+        set i 0
         foreach row $rows {
             set cells [list]
+            set j 0
             foreach v $row {
-                lappend cells [::json::write string $v]
+                lappend cells $j string $v
+                incr j
             }
-            lappend jr [::json::write array {*}$cells]
+            lappend jr $i array $cells
+            incr i
         }
-        set data_json [::json::write object \
-                           columns [::json::write array {*}$jc] \
-                           rows    [::json::write array {*}$jr]]
+        set data_json [ns_json value -type object [list columns array $jc rows array $jr]]
         # evita che un "</script>" nei dati chiuda il tag
         set data_json [string map [list "</" "<\\/"] $data_json]
     }

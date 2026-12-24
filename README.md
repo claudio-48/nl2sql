@@ -30,6 +30,12 @@ The package does **not** include the Data Warehouse schema: it contains only the
 - **PostgreSQL** with the `pgvector` extension enabled on the database hosting the package tables.
 - **OpenACS DB pool** configured for the Data Warehouse (a role/connection with strictly read-only privileges is recommended).
 - **Ollama** running and reachable from NaviServer with the `nomic-embed-text` and `qwen2.5-coder:7b` models downloaded.
+- **NaviServer 5.1** or later: the package uses `ns_http run` and `ns_json` (a built-in JSON command, which is not present in earlier versions). `tcllib` is not required for JSON functionality.
+
+## Versions
+
+- 0.1d2: JSON handling moves from tcllib to ns_json (no fallback); requires NaviServer 5.1 or later.
+- 0.1d: Initial version.
 
 ## Installation and configuration
 

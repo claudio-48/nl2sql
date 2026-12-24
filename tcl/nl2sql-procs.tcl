@@ -1,13 +1,8 @@
 ad_library {
     Procedure di NL2SQL: da una domanda in italiano a una query SQL sul Data Warehouse,
     usando Ollama (embedding e generazione) e pgvector (recupero del contesto).
+    Richiede NaviServer 5.1 o successivo (ns_http run, ns_json).
 }
-
-package require json
-package require json::write
-
-::json::write indented 0
-::json::write aligned 0
 
 namespace eval nl2sql {}
 
@@ -43,7 +38,7 @@ ad_proc -private nl2sql::ollama_post {
     -payload:required
 } {
     POST JSON verso Ollama. Restituisce il corpo della risposta come dict.
-    Usa ns_http di NaviServer.
+    Usa ns_http e ns_json di NaviServer.
 } {
     set base    [nl2sql::param -package_id $package_id ollama_url "http://127.0.0.1:11434"]
     set timeout [nl2sql::param -package_id $package_id ollama_timeout_s 300]
@@ -56,7 +51,7 @@ ad_proc -private nl2sql::ollama_post {
     if {$status != 200} {
         error "Ollama ha risposto con stato $status: [string range [dict get $r body] 0 300]"
     }
-    return [::json::json2dict [dict get $r body]]
+    return [ns_json parse [dict get $r body]]
 }
 
 # ---------------------------------------------------------------------------
@@ -81,9 +76,9 @@ ad_proc -private nl2sql::embed {
         set prefix "search_document: "
     }
 
-    set payload [::json::write object \
-                     model [::json::write string $model] \
-                     input [::json::write string "${prefix}${text}"]]
+    set payload [ns_json value -type object [list \
+                     model string $model \
+                     input string "${prefix}${text}"]]
     set d [nl2sql::ollama_post -package_id $package_id -path /api/embed -payload $payload]
     set vec [lindex [dict get $d embeddings] 0]
     return "\[[join $vec ,]\]"
@@ -227,12 +222,12 @@ ad_proc -private nl2sql::generate {
 } {
     set model [nl2sql::param -package_id $package_id gen_model "qwen2.5-coder:7b"]
 
-    set payload [::json::write object \
-                     model   [::json::write string $model] \
-                     system  [::json::write string $system] \
-                     prompt  [::json::write string $prompt] \
-                     stream  false \
-                     options [::json::write object temperature 0 num_ctx 8192 num_predict 600]]
+    set payload [ns_json value -type object [list \
+                     model   string  $model \
+                     system  string  $system \
+                     prompt  string  $prompt \
+                     stream  boolean false \
+                     options object  {temperature number 0 num_ctx number 8192 num_predict number 600}]]
     set d [nl2sql::ollama_post -package_id $package_id -path /api/generate -payload $payload]
     return [dict get $d response]
 }
@@ -431,17 +426,10 @@ ad_proc -public nl2sql::seed_examples {
     Da rivedere e completare con domande reali degli utenti.
 } {
     set docs {
-        "Utilizzare principalmente la vista 'mis_dw' invece di fare join manuali."
-        "I sinonimi venduto e ordinato si riferiscono alla somma di mis_dw.amount e rappresentano l'importo totale netto delle vendite in Euro, IVA esclusa."
-	"La quantità ordinata è la colonna quantity. Non esistono costi, margini né dati di fatturazione."
+        "Il venduto è l'importo netto delle righe d'ordine (colonna amount), in valuta locale e IVA esclusa. La quantità ordinata è la colonna quantity. Non esistono costi, margini né dati di fatturazione."
         "Per filtrare per mese usa year_and_month nel formato AAAAMM (ad es. 202503 per marzo 2025). alpha_month contiene il nome del mese in italiano con l'iniziale maiuscola (Gennaio, Febbraio, ...); alpha_month_short l'abbreviazione in maiuscolo (GEN, FEB, ...)."
         "Per i trimestri usa year_and_quarter nel formato AAAAT (ad es. 20252 per il secondo trimestre 2025) oppure alpha_quarter (1Trim, 2Trim, 3Trim, 4Trim)."
         "Un cliente si identifica con customer_code e customer_description, un prodotto con product_code e product_description, la categoria merceologica con category_code e category_description, la zona di vendita con sale_zones_code e sale_zones_description, il rappresentante con sale_reps_code e sale_reps_description."
-    "Quando l'utente chiede 'zona di vendita', 'zona' o 'territorio', la colonna da usare nelle dimensioni o nei gruppi è sempre 'sale_zones_description'."
-    "Quando l'utente chiede 'venditore', 'rappresentante' o 'agente', la colonna da usare è sempre 'sale_reps_description'."
-    "Non confondere mai 'sale_zones_description' (zone geografiche) con 'sale_reps_description' (agenti di vendita)."
-    "Quando l'utente chiede 'tipo_prodotto', la colonna da usare nelle dimensioni o nei gruppi è sempre 'category_description'."
-    "Quando l'utente chiede 'prodotto' o 'articolo' la colonna da usare nelle dimensioni o nei gruppi è sempre 'product_description'."    
     }
 
     set examples {
@@ -501,33 +489,6 @@ from mis_dw
 where year = 2025
 group by sale_reps_code, sale_reps_description, customer_type
 order by sale_reps_code, importo desc"}
-	{"Mostra il totale venduto per rappresentante negli anni dal 2023 al 2025, aggiungendo dopo ogni periodo tranne il primo, lo scostamento percentuale rispetto al periodo precedente."
-	   "SELECT sale_reps_description,
-            COALESCE(SUM(amount) FILTER (WHERE year = 2023), 0.000) AS venduto_2023,
-            COALESCE(SUM(amount) FILTER (WHERE year = 2024), 0.000) AS venduto_2024,
-            CASE 
-              WHEN COALESCE(SUM(amount) FILTER (WHERE year = 2023), 0) = 0 THEN NULL
-              ELSE ROUND(
-                (COALESCE(SUM(amount) FILTER (WHERE year = 2024), 0) 
-                - COALESCE(SUM(amount) FILTER (WHERE year = 2023), 0)) 
-                / COALESCE(SUM(amount) FILTER (WHERE year = 2023), 0) * 100
-                , 2)
-            END AS Scost_2024_vs_2023,
-            COALESCE(SUM(amount) FILTER (WHERE year = 2025), 0.000) AS venduto_2025,
-            CASE 
-              WHEN COALESCE(SUM(amount) FILTER (WHERE year = 2024), 0) = 0 THEN NULL
-                ELSE ROUND(
-                  (COALESCE(SUM(amount) FILTER (WHERE year = 2025), 0) 
-                  - COALESCE(SUM(amount) FILTER (WHERE year = 2024), 0)) 
-                  / COALESCE(SUM(amount) FILTER (WHERE year = 2024), 0) * 100
-                  , 2)
-            END AS Scost_2025_vs_2024,
-            SUM(amount) AS totale_periodo
-        FROM mis_dw
-        WHERE year BETWEEN 2023 AND 2025
-        GROUP BY sale_reps_description
-	ORDER BY totale_periodo DESC"
-	}
     }
 
     set added 0
