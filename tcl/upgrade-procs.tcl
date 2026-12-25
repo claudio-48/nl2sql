@@ -15,7 +15,7 @@ ad_proc nl2sql_upgrade_callback {
 	-from_version_name $from_version_name \
 	-to_version_name $to_version_name \
 	-spec {
-	    0.1d 2.1.1 {
+	    0.1d 0.1d2 {
 
 	    }
 	}

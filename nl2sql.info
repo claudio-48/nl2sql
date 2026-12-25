@@ -9,16 +9,15 @@
     <implements-subsite-p>f</implements-subsite-p>
     <inherit-templates-p>f</inherit-templates-p>
 
-    <version name="0.1d" url="http://openacs.org/repository/download/apm/nl2sql-0.1d.apm">
+    <version name="0.1d2" url="http://openacs.org/repository/download/apm/nl2sql-0.1d2.apm">
         <owner url="mailto:claudio.pasolini@gmail.com">Claudio Pasolini</owner>
         <summary>Domande in italiano sul Data Warehouse, tradotte in SQL con un LLM locale (Ollama).</summary>
         <release-date>2026-12-20</release-date>
         <description format="text/html">Interfaccia OpenACS per interrogare un Data Warehouse PostgreSQL in linguaggio naturale. Usa Ollama per embedding e generazione dell&#39;SQL e pgvector per recuperare esempi e note dalla base di conoscenza.</description>
         <maturity>0</maturity>
 
-        <provides url="nl2sql" version="0.1d"/>
+        <provides url="nl2sql" version="0.1d2"/>
         <requires url="acs-kernel" version="5.9.0"/>
-        <requires url="mis-sales" version="0.1d"/>
 
         <callbacks>
             <callback type="after-upgrade"  proc="nl2sql_upgrade_callback"/>
